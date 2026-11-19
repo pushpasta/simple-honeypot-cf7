@@ -677,16 +677,16 @@ final class Token {
 	}
 
 	/**
-	 * Check whether the client is within the token generation rate limit.
+	 * Reserve a token-generation slot for the client.
 	 *
-	 * Returns true when the request may proceed. When the limit is reached,
-	 * returns false without incrementing — the caller should reject the request.
+	 * Checks and increments under one lock so concurrent requests cannot
+	 * both pass the limit using the same previous count.
 	 *
 	 * @param string $ip    Client IP address.
 	 * @param int    $limit Maximum tokens allowed per window. 0 disables the check.
 	 * @return bool True if under the limit, false if the limit is reached.
 	 */
-	public static function check_rate_limit( $ip, $limit ) {
+	public static function reserve_rate_limit( $ip, $limit ) {
 		if ( $limit <= 0 ) {
 			return true;
 		}
@@ -697,9 +697,23 @@ final class Token {
 			return true;
 		}
 
-		$count = (int) get_transient( $key );
+		$allowed = false;
 
-		return $count < $limit;
+		$locked = self::with_rate_limit_lock(
+			$key,
+			static function () use ( $key, $limit, &$allowed ) {
+				$count = (int) get_transient( $key );
+
+				if ( $count >= $limit ) {
+					return;
+				}
+
+				set_transient( $key, $count + 1, self::RATE_LIMIT_WINDOW );
+				$allowed = true;
+			}
+		);
+
+		return $locked && $allowed;
 	}
 
 	/**
@@ -713,7 +727,7 @@ final class Token {
 	 *
 	 * @param string   $key      Transient key.
 	 * @param callable $callback Callback to run.
-	 * @return void
+	 * @return bool Whether the lock was acquired and the callback ran.
 	 */
 	private static function with_rate_limit_lock( $key, callable $callback ) {
 		global $wpdb;
@@ -723,14 +737,18 @@ final class Token {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		$acquired = $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, 1)', $lock ) );
 
+		if ( '1' !== (string) $acquired ) {
+			return false;
+		}
+
 		try {
 			$callback();
 		} finally {
-			if ( '1' === (string) $acquired ) {
-				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-				$wpdb->query( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $lock ) );
-			}
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			$wpdb->query( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $lock ) );
 		}
+
+		return true;
 	}
 
 	/**
