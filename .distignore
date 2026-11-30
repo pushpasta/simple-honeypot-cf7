@@ -6,5 +6,5 @@
 /.gitignore
 /assets
 /composer.*
-/phpcs.xml
+/phpcs.xml.dist
 /README.md
