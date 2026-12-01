@@ -1,0 +1,133 @@
+name: WordPress tests
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  phpunit:
+    name: PHP ${{ matrix.php }} / WordPress ${{ matrix.wordpress }} / CF7 ${{ matrix.cf7 }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - php: "8.3"
+            wordpress: "7.1"
+            cf7: "6.2"
+          - php: "8.5"
+            wordpress: "latest"
+            cf7: "latest-stable"
+
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: wordpress_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping --password=root"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+
+    env:
+      WP_TEST_DB_NAME: wordpress_test
+      WP_TEST_DB_USER: root
+      WP_TEST_DB_PASSWORD: root
+      WP_TEST_DB_HOST: 127.0.0.1:3306
+      WP_TEST_WORDPRESS_DIR: /tmp/wordpress
+      CF7_PLUGIN_FILE: /tmp/wordpress/wp-content/plugins/contact-form-7/wp-contact-form-7.php
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: curl, gd, mbstring, mysqli, xml, zip
+          tools: composer:v2
+          coverage: none
+
+      - run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Download WordPress core
+        run: >-
+          vendor/bin/wp core download
+          --path=${WP_TEST_WORDPRESS_DIR}
+          --version=${{ matrix.wordpress }}
+          --skip-content
+          --force
+
+      - name: Configure WordPress test site
+        run: |
+          vendor/bin/wp config create \
+            --path="${WP_TEST_WORDPRESS_DIR}" \
+            --dbname="${WP_TEST_DB_NAME}" \
+            --dbuser="${WP_TEST_DB_USER}" \
+            --dbpass="${WP_TEST_DB_PASSWORD}" \
+            --dbhost="${WP_TEST_DB_HOST}"
+          vendor/bin/wp core install \
+            --path="${WP_TEST_WORDPRESS_DIR}" \
+            --url="http://example.org" \
+            --title="Simple Honeypot CF7 Tests" \
+            --admin_user="admin" \
+            --admin_password="test-password" \
+            --admin_email="admin@example.org" \
+            --skip-email
+
+      - name: Install Contact Form 7
+        env:
+          CF7_TARGET: ${{ matrix.cf7 }}
+        shell: bash
+        run: |
+          mkdir -p "${WP_TEST_WORDPRESS_DIR}/wp-content/plugins"
+          if [[ "${CF7_TARGET}" == "latest-stable" ]]; then
+            vendor/bin/wp plugin install contact-form-7 \
+              --path="${WP_TEST_WORDPRESS_DIR}"
+          else
+            # Treat the matrix value as a major.minor branch and resolve its latest patch.
+            cf7_branch="${CF7_TARGET}"
+            resolved="$(python3 - "${cf7_branch}" <<'PY'
+          import json
+          import re
+          import sys
+          import urllib.parse
+          import urllib.request
+
+          branch = sys.argv[1]
+          query = urllib.parse.urlencode(
+              {
+                  "action": "plugin_information",
+                  "request[slug]": "contact-form-7",
+                  "request[fields][versions]": "1",
+              }
+          )
+          url = f"https://api.wordpress.org/plugins/info/1.2/?{query}"
+
+          with urllib.request.urlopen(url, timeout=30) as response:
+              plugin = json.load(response)
+
+          pattern = re.compile(rf"{re.escape(branch)}(?:\.\d+)?$")
+          versions = [version for version in plugin.get("versions", {}) if pattern.fullmatch(version)]
+
+          if not versions:
+              raise SystemExit(f"No Contact Form 7 releases found for the {branch} branch")
+
+          latest = max(versions, key=lambda version: tuple(int(part) for part in version.split(".")))
+          print(latest)
+          PY
+          )"
+            echo "Installing Contact Form 7 ${resolved} from the ${cf7_branch} branch"
+            vendor/bin/wp plugin install contact-form-7 \
+              --version="${resolved}" \
+              --path="${WP_TEST_WORDPRESS_DIR}"
+          fi
+
+      - name: Run PHPUnit
+        run: composer test

@@ -1,0 +1,60 @@
+name: Regenerate translation template
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: write
+
+jobs:
+  regenerate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.ref_name }}
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          tools: composer:v2
+          coverage: none
+
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      - run: composer make-pot
+
+      - name: Commit and push generated template
+        id: pot_update
+        shell: bash
+        run: |
+          if git diff --quiet -- languages/simple-honeypot-cf7.pot; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "The translation template is current."
+            exit 0
+          fi
+
+          if [[ "$GITHUB_REF_NAME" == "main" || "$GITHUB_REF_NAME" == "dev" ]]; then
+            echo "POT is out of date on a protected branch. Update it in the source branch before merging."
+            exit 1
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add languages/simple-honeypot-cf7.pot
+          git commit -m "build: regenerate translation template"
+          git push origin "HEAD:refs/heads/${GITHUB_REF_NAME}"
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Run CI again for the generated commit
+        if: steps.pot_update.outputs.changed == 'true' && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          if gh api "repos/${GITHUB_REPOSITORY}/contents/.github/workflows/ci.yml" >/dev/null 2>&1; then
+            gh workflow run ci.yml --ref "$GITHUB_REF_NAME"
+          else
+            echo "The CI workflow is not on the default branch yet; skipping the follow-up run during initial setup."
+          fi

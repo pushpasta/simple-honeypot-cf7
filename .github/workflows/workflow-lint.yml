@@ -1,0 +1,26 @@
+name: Workflow lint
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  yaml:
+    name: YAML syntax and style
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Install yamllint
+        run: pipx install yamllint
+      - name: Lint workflow YAML
+        run: yamllint -d relaxed .github/workflows
+
+  actions:
+    name: GitHub Actions workflow validation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: raven-actions/actionlint@v2
