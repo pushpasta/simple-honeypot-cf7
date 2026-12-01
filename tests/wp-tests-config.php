@@ -24,6 +24,7 @@ $table_prefix = 'wptests_';
 define( 'WP_TESTS_DOMAIN', 'example.org' );
 define( 'WP_TESTS_EMAIL', 'admin@example.org' );
 define( 'WP_TESTS_TITLE', 'Simple Honeypot CF7 Tests' );
+define( 'WP_PHP_BINARY', PHP_BINARY );
 define( 'WP_PHPUNIT__TESTS_CONFIG', __FILE__ );
 define( 'WP_DEBUG', true );
 
