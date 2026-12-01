@@ -18,32 +18,36 @@ jobs:
           fetch-depth: 0
 
       - name: Set plugin variables
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
         run: |
-          echo "PLUGIN_SLUG=${GITHUB_REPOSITORY#*/}" >> "$GITHUB_ENV"
-          echo "VERSION=${{ github.event.release.tag_name }}" >> "$GITHUB_ENV"
+          printf 'PLUGIN_SLUG=%s\n' "${GITHUB_REPOSITORY#*/}" >> "$GITHUB_ENV"
+          printf 'VERSION=%s\n' "$RELEASE_TAG" >> "$GITHUB_ENV"
 
       - name: Build distribution
         run: |
-          mkdir -p "build/${{ env.PLUGIN_SLUG }}"
+          mkdir -p "build/$PLUGIN_SLUG"
 
-          RSYNC_ARGS="-av --exclude=.git --exclude=build"
+          RSYNC_ARGS=(-av --exclude=.git --exclude=build)
 
           if [ -f .distignore ]; then
-            RSYNC_ARGS="${RSYNC_ARGS} --exclude-from=.distignore"
+            RSYNC_ARGS+=(--exclude-from=.distignore)
           fi
 
-          rsync ${RSYNC_ARGS} ./ "build/${{ env.PLUGIN_SLUG }}/"
+          rsync "${RSYNC_ARGS[@]}" ./ "build/$PLUGIN_SLUG/"
 
       - name: Create ZIP
         run: |
           cd build
-          zip -r "${{ env.PLUGIN_SLUG }}_${{ env.VERSION }}.zip" "${{ env.PLUGIN_SLUG }}"
+          zip -r "${PLUGIN_SLUG}_${VERSION}.zip" "$PLUGIN_SLUG"
 
       - name: Verify ZIP contents
         run: |
-          unzip -l "build/${{ env.PLUGIN_SLUG }}_${{ env.VERSION }}.zip"
+          unzip -l "build/${PLUGIN_SLUG}_${VERSION}.zip"
 
       - name: Upload ZIP to release
-        run: gh release upload "$GITHUB_REF_NAME" "build/${{ env.PLUGIN_SLUG }}_${{ env.VERSION }}.zip"
+        run: >-
+          gh release upload "$GITHUB_REF_NAME"
+          "build/${PLUGIN_SLUG}_${VERSION}.zip"
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

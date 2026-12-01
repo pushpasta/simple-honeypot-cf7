@@ -71,7 +71,7 @@ jobs:
               .github/workflows/*)
                 workflow_lint=true
                 ;;
-              resources/*/js/*|resources/*/*/js/*)
+              resources/*/js/*)
                 pot=true
                 ;;
             esac
@@ -90,12 +90,14 @@ jobs:
             pot=false
           fi
 
-          echo "quality=$quality" >> "$GITHUB_OUTPUT"
-          echo "tests=$tests" >> "$GITHUB_OUTPUT"
-          echo "workflow_lint=$workflow_lint" >> "$GITHUB_OUTPUT"
-          echo "pot=$pot" >> "$GITHUB_OUTPUT"
-          printf 'Applicable checks: quality=%s tests=%s workflow_lint=%s pot=%s\n' \
-            "$quality" "$tests" "$workflow_lint" "$pot"
+          {
+            echo "quality=$quality"
+            echo "tests=$tests"
+            echo "workflow_lint=$workflow_lint"
+            echo "pot=$pot"
+          } >> "$GITHUB_OUTPUT"
+          printf 'Applicable checks: quality=%s tests=%s\n' "$quality" "$tests"
+          printf 'Workflow checks: lint=%s pot=%s\n' "$workflow_lint" "$pot"
 
   quality:
     name: Quality checks
@@ -112,18 +114,26 @@ jobs:
   tests:
     name: WordPress integration tests
     needs: [changes, quality]
-    if: needs.changes.outputs.tests == 'true' && needs.quality.result == 'success'
+    if: >-
+      needs.changes.outputs.tests == 'true' &&
+      needs.quality.result == 'success'
     uses: ./.github/workflows/tests.yml
 
   pot:
     name: Translation template check
-    needs: [changes, quality, workflow-lint, tests]
+    needs:
+      - changes
+      - quality
+      - workflow-lint
+      - tests
     if: >-
       always() &&
       needs.changes.result == 'success' &&
       needs.changes.outputs.pot == 'true' &&
-      (needs.quality.result == 'success' || needs.quality.result == 'skipped') &&
-      (needs.workflow-lint.result == 'success' || needs.workflow-lint.result == 'skipped') &&
+      (needs.quality.result == 'success' ||
+       needs.quality.result == 'skipped') &&
+      (needs.workflow-lint.result == 'success' ||
+       needs.workflow-lint.result == 'skipped') &&
       (needs.tests.result == 'success' || needs.tests.result == 'skipped')
     permissions:
       actions: write
@@ -153,15 +163,18 @@ jobs:
 
           [[ "$CHANGES_RESULT" == "success" ]]
 
-          if [[ "$QUALITY_REQUIRED" == "true" && "$QUALITY_RESULT" != "success" ]]; then
+          if [[ "$QUALITY_REQUIRED" == "true" ]] \
+            && [[ "$QUALITY_RESULT" != "success" ]]; then
             echo "Required quality checks did not pass."
             exit 1
           fi
-          if [[ "$TESTS_REQUIRED" == "true" && "$TESTS_RESULT" != "success" ]]; then
+          if [[ "$TESTS_REQUIRED" == "true" ]] \
+            && [[ "$TESTS_RESULT" != "success" ]]; then
             echo "Required WordPress integration tests did not pass."
             exit 1
           fi
-          if [[ "$WORKFLOW_LINT_REQUIRED" == "true" && "$WORKFLOW_LINT_RESULT" != "success" ]]; then
+          if [[ "$WORKFLOW_LINT_REQUIRED" == "true" ]] \
+            && [[ "$WORKFLOW_LINT_RESULT" != "success" ]]; then
             echo "Required workflow lint did not pass."
             exit 1
           fi

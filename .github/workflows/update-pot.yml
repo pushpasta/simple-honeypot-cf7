@@ -35,10 +35,13 @@ jobs:
             exit 0
           fi
 
-          if [[ "$GITHUB_REF_NAME" == "main" || "$GITHUB_REF_NAME" == "dev" ]]; then
-            echo "POT is out of date on a protected branch. Update it in the source branch before merging."
-            exit 1
-          fi
+          case "$GITHUB_REF_NAME" in
+            main|dev)
+              echo "POT is out of date on a protected branch."
+              echo "Update it in the source branch before merging."
+              exit 1
+              ;;
+          esac
 
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
@@ -48,13 +51,18 @@ jobs:
           echo "changed=true" >> "$GITHUB_OUTPUT"
 
       - name: Run CI again for the generated commit
-        if: steps.pot_update.outputs.changed == 'true' && github.event_name != 'pull_request'
+        if: >-
+          steps.pot_update.outputs.changed == 'true' &&
+          github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
-          if gh api "repos/${GITHUB_REPOSITORY}/contents/.github/workflows/ci.yml" >/dev/null 2>&1; then
+          if gh api \
+            "repos/${GITHUB_REPOSITORY}/contents/.github/workflows/ci.yml" \
+            >/dev/null 2>&1; then
             gh workflow run ci.yml --ref "$GITHUB_REF_NAME"
           else
-            echo "The CI workflow is not on the default branch yet; skipping the follow-up run during initial setup."
+            echo "The CI workflow is not on the default branch yet."
+            echo "Skipping the follow-up run during initial setup."
           fi

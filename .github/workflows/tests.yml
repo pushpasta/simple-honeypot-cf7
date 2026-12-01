@@ -9,7 +9,9 @@ permissions:
 
 jobs:
   phpunit:
-    name: PHP ${{ matrix.php }} / WordPress ${{ matrix.wordpress }} / CF7 ${{ matrix.cf7 }}
+    name: >-
+      PHP ${{ matrix.php }} / WordPress ${{ matrix.wordpress }} /
+      CF7 ${{ matrix.cf7 }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -59,7 +61,7 @@ jobs:
       - name: Download WordPress core
         run: >-
           vendor/bin/wp core download
-          --path=${WP_TEST_WORDPRESS_DIR}
+          --path="${WP_TEST_WORDPRESS_DIR}"
           --version=${{ matrix.wordpress }}
           --skip-content
           --force
@@ -91,7 +93,8 @@ jobs:
             vendor/bin/wp plugin install contact-form-7 \
               --path="${WP_TEST_WORDPRESS_DIR}"
           else
-            # Treat the matrix value as a major.minor branch and resolve its latest patch.
+            # Treat the matrix value as a major.minor branch and resolve its
+            # latest patch.
             cf7_branch="${CF7_TARGET}"
             resolved="$(python3 - "${cf7_branch}" <<'PY'
           import json
@@ -114,16 +117,28 @@ jobs:
               plugin = json.load(response)
 
           pattern = re.compile(rf"{re.escape(branch)}(?:\.\d+)?$")
-          versions = [version for version in plugin.get("versions", {}) if pattern.fullmatch(version)]
+          versions = [
+              version
+              for version in plugin.get("versions", {})
+              if pattern.fullmatch(version)
+          ]
 
           if not versions:
-              raise SystemExit(f"No Contact Form 7 releases found for the {branch} branch")
+              raise SystemExit(
+                  f"No Contact Form 7 releases found for the {branch} branch"
+              )
 
-          latest = max(versions, key=lambda version: tuple(int(part) for part in version.split(".")))
+          latest = max(
+              versions,
+              key=lambda version: tuple(
+                  int(part) for part in version.split(".")
+              ),
+          )
           print(latest)
           PY
           )"
-            echo "Installing Contact Form 7 ${resolved} from the ${cf7_branch} branch"
+            printf 'Installing Contact Form 7 %s from the %s branch\n' \
+              "$resolved" "$cf7_branch"
             vendor/bin/wp plugin install contact-form-7 \
               --version="${resolved}" \
               --path="${WP_TEST_WORDPRESS_DIR}"
