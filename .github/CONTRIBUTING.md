@@ -35,3 +35,7 @@ This project follows the WordPress Coding Standards, enforced through PHPCS (`ph
 - `composer install` — install development tooling.
 - `composer cs` — check coding standards.
 - `composer cbf` — auto-fix fixable issues.
+
+### Tests
+
+The PHPUnit suite runs inside the WordPress test library and requires a separate WordPress core directory, a test database, and Contact Form 7. Configure `WP_TEST_WORDPRESS_DIR`, `CF7_PLUGIN_FILE`, `WP_TEST_DB_NAME`, `WP_TEST_DB_USER`, `WP_TEST_DB_PASSWORD`, and `WP_TEST_DB_HOST`, then run `composer test`. The GitHub Actions workflow provisions WordPress, Contact Form 7, and MySQL and runs the suite across the supported baseline and current PHP/WordPress combinations.

@@ -7,4 +7,7 @@
 /assets
 /composer.*
 /phpcs.xml.dist
+/phpunit.xml.dist
+/tests
+/vendor
 /README.md
