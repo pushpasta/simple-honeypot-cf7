@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-10-08T19:50:34+00:00\n"
+"POT-Creation-Date: 2026-12-01T13:28:01+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: simple-honeypot-cf7\n"
@@ -186,7 +186,11 @@ msgid_plural "Deleted %1$d events older than %2$d days."
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/Backend/class-rest-api.php:117
+#: includes/Backend/class-rest-api.php:99
+msgid "The event log could not be purged. Please try again."
+msgstr ""
+
+#: includes/Backend/class-rest-api.php:127
 msgid "Invalid action."
 msgstr ""
 
@@ -358,7 +362,7 @@ msgstr ""
 msgid "Honeypot field \"%1$s\" was filled with \"%2$s\"."
 msgstr ""
 
-#: includes/Reporting/class-event-logger.php:501
+#: includes/Reporting/class-event-logger.php:505
 #: includes/Reporting/class-reporter.php:30
 #: templates/backend/tables/events-table.php:46
 #: templates/backend/tables/events-table.php:48
